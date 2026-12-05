@@ -75,10 +75,12 @@ Built-in templates and catalog data live in `index.html`:
 - `LIB` / `PLAN_ITEMS` / `MEP_ITEMS`: furniture, staircases, architectural elements, and MEP points
 - `buildFurniture()`: 3D procedural meshes & custom `.glb` loader
 
-## Original Creator & Credits
+## Contributors & Credits
 
-- Original Repository: [wy51ai/floorplan-3d](https://github.com/wy51ai/floorplan-3d)
-- Original Author: **wuyi** — X (Twitter): [@akokoi1](https://x.com/akokoi1)
+- **Fork Maintainer:** [Anas15161](https://github.com/Anas15161)
+- **Co-developed with:** Google Gemini (Antigravity)
+- **Original Repository:** [wy51ai/floorplan-3d](https://github.com/wy51ai/floorplan-3d)
+- **Original Author:** **wuyi** — X (Twitter): [@akokoi1](https://x.com/akokoi1)
 
 ## License
 
