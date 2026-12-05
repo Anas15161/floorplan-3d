@@ -324,6 +324,7 @@ main.drawer-panel #fab{opacity:0;visibility:hidden}
       <button class="btn chip" data-layer="grid">Grid</button>
       <button class="btn chip" data-layer="bearing">Bearing walls</button>
       <button class="btn chip on" data-layer="wallSnap" title="Snap to walls and alignment guides">Snap</button>
+      <button class="btn chip" id="tgUnderlayBtn" title="Show/hide blueprint image" hidden>Bg</button>
       <select id="gridStep" title="Grid snap step (mm)" style="border:0;background:transparent;font-size:12px;padding:3px 4px;cursor:pointer">
         <option value="10">10mm</option><option value="50">50mm</option><option value="100">100mm</option>
       </select>
@@ -904,9 +905,11 @@ function defaultState(){
 }
 
 const STORE = 'huxing-design-v1';
-const UNDERLAY_STORE = 'huxing-underlay-v1';
+const UNDERLAY_STORE = 'huxing-underlay-v2';
+try { localStorage.removeItem('huxing-underlay-v1'); } catch(e) {}
 let underlay = (() => { try { return JSON.parse(localStorage.getItem(UNDERLAY_STORE)); } catch(e) { return null; } })();
 function saveUnderlay(){ try { if (underlay) localStorage.setItem(UNDERLAY_STORE, JSON.stringify(underlay)); else localStorage.removeItem(UNDERLAY_STORE); } catch(e) {} }
+function clearUnderlay(){ underlay = null; saveUnderlay(); renderUnderlay(); renderRooms(); renderPlanBar(); buildPlanLib(); updateHeader(); }
 
 /* ======================= IndexedDB Custom .glb Storage ======================= */
 const GlbStore = (() => {
@@ -1659,9 +1662,11 @@ function renderAll(){
 
 function updateHeader(){
   const tot = state.plan.rooms.filter(r => r.counted !== false).reduce((a,r) => a + area(r.poly), 0);
-  $('#subtitle').textContent = tr(`套内使用面积约 ${fmt(tot)} m² · 尺寸单位 mm · 可自定义户型`, `Net floor area ≈ ${fmt(tot)} m² · Units: mm · Customizable plan`);
+  $('#subtitle').textContent = `Net floor area ≈ ${fmt(tot)} m² · Units: mm · Customizable plan`;
   $('#undo').disabled = !undoStack.length; $('#redo').disabled = !redoStack.length;
   $('#undo').style.opacity = undoStack.length ? 1 : .4; $('#redo').style.opacity = redoStack.length ? 1 : .4;
+  const ub = $('#tgUnderlayBtn');
+  if (ub){ ub.hidden = !(underlay && underlay.src); ub.classList.toggle('on', !!(underlay && underlay.visible)); }
 }
 
 /* ======================= 右侧面板 ======================= */
@@ -2339,6 +2344,7 @@ function applyTemplate(tplId){
   } else if (!confirm(tr(`切换为「${t.name}」模板？当前改动可通过「撤销」恢复。`, `Switch to the "${t.en}" template? You can Undo this.`))) return;
   const d = t.make();
   ui.sel = null;
+  if (underlay) clearUnderlay();
   mutate(() => { state.plan = d.plan; state.furniture = d.furniture; state.demolished = []; state.measures = []; });
   fitView();
   if (tplId === 'blank'){ setTool('plan'); setPlanSub('room'); }
@@ -3063,7 +3069,7 @@ function buildPlanLib(){
   $('#ulOp')?.addEventListener('input', e => { underlay.opacity = +e.target.value; saveUnderlay(); renderUnderlay(); });
   $('#ulMove')?.addEventListener('click', () => { setTool('plan'); setPlanSub('underlay'); closeDrawers(); });
   $('#ulCal')?.addEventListener('click', () => { setTool('plan'); setPlanSub('calibrate'); closeDrawers(); });
-  $('#ulClear')?.addEventListener('click', () => { underlay = null; saveUnderlay(); renderUnderlay(); renderRooms(); renderPlanBar(); buildPlanLib(); });
+  $('#ulClear')?.addEventListener('click', clearUnderlay);
   $('#planLib').querySelectorAll('.pitem').forEach(el => el.addEventListener('pointerdown', e => {
     if (e.button) return;
     const it = el.dataset.midx !== undefined ? MEP_ITEMS[+el.dataset.midx] : PLAN_ITEMS[+el.dataset.pidx];
@@ -3217,6 +3223,7 @@ document.querySelectorAll('#layers .btn').forEach(b => b.onclick = () => {
   if (k === 'dims') $('#gDims').setAttribute('display', ui.layers.dims ? 'inline' : 'none');
   else if (k !== 'wallSnap') renderAll();
 });
+$('#tgUnderlayBtn').onclick = () => { if (!underlay?.src) return; underlay.visible = !underlay.visible; saveUnderlay(); renderUnderlay(); renderRooms(); buildPlanLib(); updateHeader(); };
 $('#gridStep').onchange = e => { ui.gridStep = +e.target.value; toast(tr(`网格步长：${ui.gridStep} mm`, `Grid step: ${ui.gridStep} mm`)); };
 $('#zoomIn').onclick = () => zoomCenter(1.25);
 $('#zoomOut').onclick = () => zoomCenter(.8);
@@ -3603,9 +3610,9 @@ function applyAiResult(raw, meta = {}){
   });
   if (meta.keepUnderlay && (meta.src || aiImg?.src)){
     underlay = { src: meta.src || aiImg.src, x: 0, y: 0, w: Math.round(W), h: Math.round(H), opacity: 0.35, visible: true };
-    saveUnderlay(); renderUnderlay(); renderRooms(); renderPlanBar(); buildPlanLib();
+    saveUnderlay(); renderUnderlay(); renderRooms(); renderPlanBar(); buildPlanLib(); updateHeader();
   } else if (underlay){
-    underlay = null; saveUnderlay(); renderUnderlay(); renderRooms(); renderPlanBar(); buildPlanLib();
+    clearUnderlay();
   }
   renderFloorSel(); fitView(); renderAll();
   toast(`AI generated ${plan.rooms.length} rooms, ${plan.walls.length} walls, ${furniture.length} items`);
@@ -3698,7 +3705,7 @@ $('#fileIn').onchange = e => {
   });
   e.target.value = '';
 };
-$('#reset').onclick = () => { if (confirm('Reset to the default design? (undoable)')){ const b = snap(); state = defaultState(); ui.sel = null; commit(b); renderFloorSel(); fitView(); renderAll(); } };
+$('#reset').onclick = () => { if (confirm('Reset to the default design? (undoable)')){ const b = snap(); state = defaultState(); ui.sel = null; if (underlay) clearUnderlay(); commit(b); renderFloorSel(); fitView(); renderAll(); } };
 // 横竖屏切换、表头换行等都会改变画布尺寸；尺寸从 0 恢复（如首次布局）时重新适应窗口
 // 其余尺寸变化（收起 / 展开面板等）保持画面中心不动
 let lastW = 0, lastH = 0;
