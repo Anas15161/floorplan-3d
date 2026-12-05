@@ -413,8 +413,8 @@ main.drawer-panel #fab{opacity:0;visibility:hidden}
     <svg id="plan" class="tool-select" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">
       <defs id="defs"></defs>
       <g id="gGrid"></g>
-      <g id="gRooms"></g>
       <g id="gUnderlay" pointer-events="none"></g>
+      <g id="gRooms"></g>
       <g id="gFurn"></g>
       <g id="gWalls"></g>
       <g id="gOpen"></g>
@@ -492,7 +492,7 @@ main.drawer-panel #fab{opacity:0;visibility:hidden}
       </div>
       <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px">
         <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="aiFurnChk" checked> Auto-place detected furniture</label>
-        <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="aiUnderlayChk" checked> Keep aligned blueprint underlay</label>
+        <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="aiUnderlayChk"> Keep aligned blueprint underlay</label>
       </div>
       <details>
         <summary style="cursor:pointer;font-size:12px;color:var(--muted)">Or paste extracted AI JSON directly (advanced / offline test)</summary>
@@ -3604,6 +3604,8 @@ function applyAiResult(raw, meta = {}){
   if (meta.keepUnderlay && (meta.src || aiImg?.src)){
     underlay = { src: meta.src || aiImg.src, x: 0, y: 0, w: Math.round(W), h: Math.round(H), opacity: 0.35, visible: true };
     saveUnderlay(); renderUnderlay(); renderRooms(); renderPlanBar(); buildPlanLib();
+  } else if (underlay){
+    underlay = null; saveUnderlay(); renderUnderlay(); renderRooms(); renderPlanBar(); buildPlanLib();
   }
   renderFloorSel(); fitView(); renderAll();
   toast(`AI generated ${plan.rooms.length} rooms, ${plan.walls.length} walls, ${furniture.length} items`);
